@@ -1,0 +1,21 @@
+problem,file,size,result,time_ms,verified
+closest_pair,closest_pair_01.txt,120,"dist=749.6252 pair=((15835, 81405), (15992, 82138))",0.88,True
+closest_pair,closest_pair_02.txt,200,"dist=512.6451 pair=((86667, 24380), (86804, 24874))",0.55,True
+closest_pair,closest_pair_03.txt,500,"dist=103.1601 pair=((12040, 22043), (11939, 22064))",2.03,True
+closest_pair,closest_pair_04.txt,1000,"dist=57.6281 pair=((80925, 7125), (80880, 7161))",4.18,True
+closest_pair,closest_pair_05.txt,2000,"dist=21.2603 pair=((32511, 50895), (32525, 50879))",9.60,True
+closest_pair,closest_pair_06.txt,3000,"dist=20.3961 pair=((14146, 89356), (14166, 89360))",14.99,True
+closest_pair,closest_pair_07.txt,4000,"dist=18.8680 pair=((43729, 32299), (43713, 32309))",20.48,True
+closest_pair,closest_pair_08.txt,5000,"dist=10.0499 pair=((95703, 64215), (95704, 64225))",25.45,True
+closest_pair,closest_pair_09.txt,7500,"dist=9.0554 pair=((25991, 69646), (26000, 69647))",41.72,True
+closest_pair,closest_pair_10.txt,10000,"dist=6.7082 pair=((65046, 15463), (65049, 15469))",58.26,True
+int_mult,int_mult_01.txt,120,product has 240 digits,0.09,True
+int_mult,int_mult_02.txt,200,product has 400 digits,0.15,True
+int_mult,int_mult_03.txt,300,product has 600 digits,0.44,True
+int_mult,int_mult_04.txt,500,product has 1000 digits,1.96,True
+int_mult,int_mult_05.txt,750,product has 1500 digits,2.26,True
+int_mult,int_mult_06.txt,1000,product has 2000 digits,2.23,True
+int_mult,int_mult_07.txt,1250,product has 2500 digits,4.41,True
+int_mult,int_mult_08.txt,1500,product has 3000 digits,5.82,True
+int_mult,int_mult_09.txt,1750,product has 3500 digits,5.22,True
+int_mult,int_mult_10.txt,2000,product has 4000 digits,6.02,True

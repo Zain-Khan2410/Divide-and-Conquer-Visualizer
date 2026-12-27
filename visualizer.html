@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Divide &amp; Conquer Visualizer</title>
+<style>
+:root{--bg:#10151c;--panel:#18202b;--line:#2a3646;--ink:#e8edf3;--mute:#8d9bb0;--a:#4fd1c5;--b:#f6ad55;--c:#fc8181}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+header{padding:20px 28px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:var(--mute)}
+main{display:grid;grid-template-columns:320px 1fr;gap:20px;padding:20px 28px;max-width:1400px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:26px 12px;text-align:center;cursor:pointer;color:var(--mute);display:block}
+.drop:hover,.drop.over,.drop:focus-visible{border-color:var(--a);color:var(--ink);outline:none}
+.stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.stat b{font-variant-numeric:tabular-nums;text-align:right;word-break:break-all;max-width:62%}
+.ok{color:var(--a)}.bad{color:var(--c)}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+button{background:#243142;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 14px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--a)}button:focus-visible{outline:2px solid var(--a)}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--a)}
+canvas{width:100%;aspect-ratio:1;background:#0c1117;border-radius:8px;display:block}
+.log{background:#0c1117;border-radius:8px;padding:10px 12px;min-height:46px;color:var(--b)}
+.legend span{margin-right:14px;color:var(--mute);font-size:13px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.node{border-left:3px solid var(--line);padding:8px 12px;margin:6px 0;background:#0c1117;border-radius:0 8px 8px 0;font:13px/1.5 Consolas,monospace;word-break:break-all}
+.node.cur{border-color:var(--a);background:#14262a}.node small{color:var(--mute)}
+.empty{color:var(--mute);text-align:center;padding:60px 10px}
+.credits{margin-top:14px}
+.credits h2{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--mute)}.credits ul{margin:0;padding:0;list-style:none}.credits li{padding:2px 0}
+</style></head><body>
+<header><h1>Divide &amp; Conquer Visualizer</h1><p>Closest pair of points and Karatsuba integer multiplication. Pick an input file to watch the algorithm work.</p></header>
+<main>
+<aside class="panel">
+ <label class="drop" id="drop" tabindex="0">Choose or drop an input file<br><small>closest_pair_*.txt or int_mult_*.txt</small>
+  <input id="file" type="file" accept=".txt" hidden></label>
+ <div id="info" style="margin-top:14px"></div>
+ <div class="credits"><h2>Designed by</h2><ul><li>Muhammad Zain Khan</li><li>Mohammad Atta Hussain</li><li>Muhammad Zamin</li></ul></div>
+</aside>
+<section class="panel" id="stage"><div class="empty">No file loaded yet. Choose a file from the q2_data folder to begin.</div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s);let timer=null;
+const drop=$('#drop'),fin=$('#file');
+fin.onchange=()=>fin.files[0]&&load(fin.files[0]);
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,()=>drop.classList.remove('over')));
+drop.addEventListener('drop',ev=>{ev.preventDefault();ev.dataTransfer.files[0]&&load(ev.dataTransfer.files[0])});
+drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fin.click()}};
+const stat=(k,v,c='')=>`<div class="stat"><span>${k}</span><b class="${c}">${v}</b></div>`;
+async function load(f){
+ clearInterval(timer);const lines=(await f.text()).trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ try{
+  if(lines.length===2&&/^\d+$/.test(lines[0])&&/^\d+$/.test(lines[1]))karatsuba(f.name,BigInt(lines[0]),BigInt(lines[1]));
+  else{const n=+lines[0],pts=lines.slice(1,n+1).map(l=>l.split(/\s+/).map(Number));
+   if(pts.length!==n||pts.some(p=>p.length!==2||p.some(isNaN)))throw 0;closest(f.name,pts)}
+ }catch(e){$('#stage').innerHTML='<div class="empty bad">This file is not in a supported format.</div>'}
+}
+function player(total,draw){
+ let k=0;const st=$('#stage');
+ st.querySelector('.ctl').innerHTML=`<button id="pl">Play</button><button id="st">Step</button><button id="rs">Restart</button>
+  <input id="sl" type="range" min="0" max="${total}" value="0" aria-label="Progress"><span id="cnt"></span>`;
+ const set=v=>{k=Math.max(0,Math.min(total,v));$('#sl').value=k;$('#cnt').textContent=k+' / '+total;draw(k)};
+ const stop=()=>{clearInterval(timer);$('#pl').textContent='Play'};
+ $('#pl').onclick=()=>{if(timer&&$('#pl').textContent==='Pause')return stop();if(k>=total)set(0);
+  $('#pl').textContent='Pause';const inc=Math.max(1,Math.ceil(total/250));
+  timer=setInterval(()=>{set(k+inc);if(k>=total)stop()},50)};
+ $('#st').onclick=()=>{stop();set(k+1)};$('#rs').onclick=()=>{stop();set(0)};$('#sl').oninput=e=>{stop();set(+e.target.value)};
+ set(0);
+}
+/* ---------- Closest pair ---------- */
+function closest(name,pts){
+ const P=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]),ev=[];let best=Infinity,cmp=0,maxDep=0;
+ const D=(p,q)=>{cmp++;return Math.hypot(p[0]-q[0],p[1]-q[1])};
+ const tryPair=(p,q,d)=>{const x=D(p,q);if(x<best){best=x;ev.push({t:'best',p,q,d:x})}return Math.min(d,x)};
+ function rec(lo,hi,dep){
+  maxDep=Math.max(maxDep,dep);const x0=P[lo][0],x1=P[hi-1][0];let d=Infinity;
+  if(hi-lo<=3){ev.push({t:'base',x0,x1,lo,hi});
+   for(let i=lo;i<hi;i++)for(let j=i+1;j<hi;j++)d=tryPair(P[i],P[j],d);return d}
+  const mid=(lo+hi)>>1,mx=P[mid][0];ev.push({t:'split',x0,x1,mx,dep,lo,hi});
+  d=Math.min(rec(lo,mid,dep+1),rec(mid,hi,dep+1));
+  const s=P.slice(lo,hi).filter(p=>Math.abs(p[0]-mx)<d).sort((a,b)=>a[1]-b[1]);
+  ev.push({t:'strip',mx,d,s,x0,x1});
+  for(let i=0;i<s.length;i++)for(let j=i+1;j<Math.min(i+8,s.length);j++)d=tryPair(s[i],s[j],d);
+  return d}
+ const t0=performance.now();const dist=rec(0,P.length,0);const ms=performance.now()-t0;
+ let bf=Infinity;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++)bf=Math.min(bf,Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]));
+ const ok=Math.abs(bf-dist)<1e-9,last=[...ev].reverse().find(e=>e.t==='best');
+ $('#info').innerHTML=stat('File',name)+stat('Problem','Closest pair')+stat('Points',pts.length)+stat('Recursion depth',maxDep)
+  +stat('Distance comparisons',cmp.toLocaleString())+stat('Brute force would need',(pts.length*(pts.length-1)/2).toLocaleString())
+  +stat('Closest distance',dist.toFixed(4))+stat('Closest pair',`(${last.p}) and (${last.q})`)+stat('Run time',ms.toFixed(2)+' ms')
+  +stat('Matches brute force',ok?'Yes':'No',ok?'ok':'bad');
+ $('#stage').innerHTML=`<canvas id="cv"></canvas><div class="ctl"></div><div class="log" id="log"></div>
+  <p class="legend"><span><i class="dot" style="background:#4fd1c5"></i>current sub-problem</span><span><i class="dot" style="background:#f6ad55"></i>strip near the dividing line</span><span><i class="dot" style="background:#fc8181"></i>closest pair so far</span></p>`;
+ const cv=$('#cv'),dpr=devicePixelRatio||1;cv.width=cv.height=Math.min(900,cv.clientWidth*dpr)||640;const g=cv.getContext('2d'),W=cv.width;
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),mnx=Math.min(...xs),mxx=Math.max(...xs),mny=Math.min(...ys),mxy=Math.max(...ys),pad=24;
+ const X=x=>pad+(x-mnx)/((mxx-mnx)||1)*(W-2*pad),Y=y=>W-pad-(y-mny)/((mxy-mny)||1)*(W-2*pad),r=Math.max(1.5,W/(220+pts.length/8));
+ const msg=e=>!e?'Ready. Points are sorted by x. Press Play or Step.':e.t==='split'?`Divide: split ${e.hi-e.lo} points at x = ${e.mx} (depth ${e.dep}).`
+  :e.t==='base'?`Base case: ${e.hi-e.lo} points, check every pair directly.`
+  :e.t==='strip'?`Combine: strip of width ±${e.d.toFixed(2)} around the line holds ${e.s.length} points; each is compared with the next 7 by y.`
+  :`New closest pair, distance ${e.d.toFixed(2)}.`;
+ player(ev.length,k=>{
+  g.clearRect(0,0,W,W);const cur=ev[k-1];
+  if(cur){g.fillStyle='rgba(79,209,197,.12)';g.fillRect(X(cur.x0),0,Math.max(2,X(cur.x1)-X(cur.x0)),W)}
+  if(cur&&cur.t==='strip'){g.fillStyle='rgba(246,173,85,.2)';g.fillRect(X(cur.mx-cur.d),0,X(cur.mx+cur.d)-X(cur.mx-cur.d),W)}
+  for(let i=0;i<k;i++){const e=ev[i];if(e.t==='split'){g.strokeStyle=`hsla(${190-e.dep*14},60%,60%,${Math.max(.18,.8-e.dep*.07)})`;g.lineWidth=Math.max(1,3-e.dep*.3);g.beginPath();g.moveTo(X(e.mx),0);g.lineTo(X(e.mx),W);g.stroke()}}
+  g.fillStyle='#7d8ca3';for(const p of pts){g.beginPath();g.arc(X(p[0]),Y(p[1]),r,0,7);g.fill()}
+  if(cur&&cur.lo!==undefined){g.fillStyle='#4fd1c5';for(const p of P.slice(cur.lo,cur.hi)){g.beginPath();g.arc(X(p[0]),Y(p[1]),r*1.3,0,7);g.fill()}}
+  if(cur&&cur.t==='strip'){g.fillStyle='#f6ad55';for(const p of cur.s){g.beginPath();g.arc(X(p[0]),Y(p[1]),r*1.6,0,7);g.fill()}}
+  let b=null;for(let i=k-1;i>=0;i--)if(ev[i].t==='best'){b=ev[i];break}
+  if(b){g.strokeStyle='#fc8181';g.fillStyle='#fc8181';g.lineWidth=2.5;g.beginPath();g.moveTo(X(b.p[0]),Y(b.p[1]));g.lineTo(X(b.q[0]),Y(b.q[1]));g.stroke();
+   for(const p of [b.p,b.q]){g.beginPath();g.arc(X(p[0]),Y(p[1]),r*2.2,0,7);g.fill()}}
+  $('#log').textContent=msg(cur)+(b?`  Best so far: ${b.d.toFixed(2)}`:'');
+ });
+}
+/* ---------- Karatsuba ---------- */
+function karatsuba(name,X0,Y0){
+ let calls=0,base=0,maxDep=0;const nodes=[];
+ const sh=v=>{const s=v.toString();return s.length>26?s.slice(0,12)+'…'+s.slice(-8)+` (${s.length} digits)`:s};
+ function k(x,y,dep){
+  calls++;maxDep=Math.max(maxDep,dep);const n=Math.max(x.toString().length,y.toString().length);
+  if(n<=8){base++;if(dep<=3)nodes.push({dep,n,x,y,r:x*y,leaf:1});return x*y}
+  const m=Math.floor(n/2),p=10n**BigInt(m),a=x/p,b=x%p,c=y/p,d=y%p,nd=dep<=3?{dep,n,m,x,y,a,b,c,d}:null;
+  if(nd)nodes.push(nd);
+  const z2=k(a,c,dep+1),z0=k(b,d,dep+1),z1=k(a+b,c+d,dep+1)-z2-z0,r=z2*p*p+z1*p+z0;
+  if(nd)Object.assign(nd,{z0,z1,z2,r});return r}
+ const t0=performance.now(),res=k(X0,Y0,0),ms=performance.now()-t0,ok=res===X0*Y0,nd=X0.toString().length;
+ $('#info').innerHTML=stat('File',name)+stat('Problem','Integer multiplication')+stat('Digits per number',nd)+stat('Recursion depth',maxDep)
+  +stat('Recursive calls',calls.toLocaleString())+stat('Small multiplications',base.toLocaleString())
+  +stat('Schoolbook would need',(nd*nd).toLocaleString()+' digit products')+stat('Product size',res.toString().length+' digits')
+  +stat('Run time',ms.toFixed(2)+' ms')+stat('Matches built-in multiply',ok?'Yes':'No',ok?'ok':'bad');
+ $('#stage').innerHTML=`<div class="ctl"></div><p style="color:var(--mute);margin:0">Each step shows one recursive call (first 4 levels). Split x = a·10<sup>m</sup> + b and y = c·10<sup>m</sup> + d, then use 3 products instead of 4:
+  ac, bd, and (a+b)(c+d) − ac − bd.</p><div id="tree"></div>`;
+ player(nodes.length,s=>{
+  $('#tree').innerHTML=nodes.slice(0,s).map((q,i)=>{
+   const pad=`margin-left:${q.dep*22}px`,cls=i===s-1?'node cur':'node';
+   if(q.leaf)return `<div class="${cls}" style="${pad}"><small>level ${q.dep}, base case</small><br>${sh(q.x)} × ${sh(q.y)} = ${sh(q.r)}</div>`;
+   return `<div class="${cls}" style="${pad}"><small>level ${q.dep}, ${q.n} digits, split at m = ${q.m}</small><br>x = ${sh(q.a)}·10^${q.m} + ${sh(q.b)}<br>y = ${sh(q.c)}·10^${q.m} + ${sh(q.d)}`
+    +(q.r!==undefined&&i===s-1?`<br>ac = ${sh(q.z2)}<br>bd = ${sh(q.z0)}<br>cross term = ${sh(q.z1)}<br>x·y = ${sh(q.r)}`:'')+`</div>`}).join('');
+  const c=document.querySelector('.cur');c&&s>1&&c.scrollIntoView({block:'nearest'});
+ });
+}
+</script></body></html>
